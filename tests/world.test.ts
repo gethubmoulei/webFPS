@@ -23,9 +23,9 @@ function advance(player: Player, input: Input, seconds: number, firing = false) 
 
 describe('实际地图胶囊体碰撞', () => {
   it('持续接地且外墙不可穿越', () => {
-    const player = new Player(); player.teleport(new THREE.Vector3(27,0.04,24));
+    const player = new Player(); player.teleport(new THREE.Vector3(51,0.04,30));
     const input = controls('KeyD'); advance(player,input,3);
-    expect(player.feet.x).toBeLessThan(29.3); expect(player.feet.y).toBeCloseTo(0,2); expect(player.grounded, JSON.stringify({feet:player.feet,velocity:player.velocity})).toBe(true);
+    expect(player.feet.x).toBeLessThan(53.3); expect(player.feet.x).toBeGreaterThan(53.2); expect(player.feet.y).toBeCloseTo(0,2); expect(player.grounded, JSON.stringify({feet:player.feet,velocity:player.velocity})).toBe(true);
   });
   it('可步行上斜坡并到达平台，也可沿斜坡返回地面', () => {
     const player = new Player(); player.teleport(new THREE.Vector3(5,0.04,-3));
@@ -51,6 +51,16 @@ describe('实际地图胶囊体碰撞', () => {
       player.update(1/120,input,world,false); peak = Math.max(peak,player.feet.y);
     }
     expect(peak).toBeGreaterThan(1.1); expect(peak).toBeLessThan(1.25); expect(player.grounded).toBe(true);
+  });
+  it('落地前短按跳跃会在接地后起跳，离地后不会重复跳跃',()=>{
+    const player=new Player(), input=controls();
+    player.teleport(new THREE.Vector3(0,.14,24)); player.velocity.y=-3;
+    input.pressed.add('Space');
+    advance(player,input,.08);
+    expect(player.velocity.y).toBeGreaterThan(5);
+    expect(player.grounded).toBe(false);
+    advance(player,input,1);
+    expect(player.grounded).toBe(true);
   });
   it('斜向移动不会更快', () => {
     const start = new THREE.Vector3(10,0.04,24), straight = new Player(), diagonal = new Player();

@@ -1,118 +1,198 @@
-import * as THREE from 'three';
-import { box, materials } from './world';
+import * as T from 'three';
+import { buildWeapons, muzzleZ, sightHeight } from './armory';
+import { damp, type Motion } from './motion';
 import type { Arsenal } from './combat';
 import type { WeaponId } from './config';
-import type { Player } from './player';
+
+export function flare() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 128;
+  const c = canvas.getContext('2d')!;
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, '#fff');
+  g.addColorStop(0.13, '#fffad9');
+  g.addColorStop(0.32, '#ffac38cd');
+  g.addColorStop(0.55, '#ff62203c');
+  g.addColorStop(1, '#ff430000');
+  c.fillStyle = g;
+  c.fillRect(0, 0, 128, 128);
+  for (let j = 0; j < 9; j++) {
+    c.translate(64, 64);
+    c.rotate(0.7);
+    c.translate(-64, -64);
+    c.fillStyle = '#ffe9a36b';
+    c.beginPath();
+    c.moveTo(59, 64);
+    c.lineTo(64, Math.random() * 42);
+    c.lineTo(69, 64);
+    c.fill();
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  return new T.Sprite(
+    new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
+  );
+}
 
 export class WeaponView {
-  scene = new THREE.Scene();
-  camera = new THREE.PerspectiveCamera(65, 1, 0.01, 10);
-  root = new THREE.Group();
-  rifle = new THREE.Group();
-  pistol = new THREE.Group();
-  sniper = new THREE.Group();
-  shotgun = new THREE.Group();
-  flash: THREE.Mesh;
-  recoil = 0;
-  flashTime = 0;
-  time = 0;
-  aim = 0;
-  private sniperBolt?: THREE.Mesh;
-  private flashZ: Record<WeaponId, number> = { rifle: -1.03, pistol: -0.44, sniper: -1.42, shotgun: -1.08 };
-  private aimPose: Record<WeaponId, { x: number; y: number; z: number }> = {
-    rifle: { x: 0, y: -0.15, z: -0.52 },
-    pistol: { x: 0, y: -0.13, z: -0.44 },
-    sniper: { x: 0, y: -0.12, z: -0.44 },
-    shotgun: { x: 0.02, y: -0.22, z: -0.72 },
-  };
+  scene = new T.Scene();
+  camera = new T.PerspectiveCamera(56, 1, 0.018, 5);
+  root = new T.Group();
+  guns = buildWeapons();
+  flash = flare();
+  private sun = new T.DirectionalLight(0xffdcab, 4.6);
+  private toLight = new T.Vector3(-42, 32, -48).normalize();
+  private shadowProbe = new T.Raycaster(new T.Vector3(), this.toLight, 0, 70);
+  light = new T.PointLight(0xff9836, 0, 1.6);
+  private flashTime = 0;
+  private time = 0;
+  private swayX = 0;
+  private swayY = 0;
+  private yaw = 0;
+  private pitch = 0;
+  private draw = 1;
+  private last: WeaponId = 'rifle';
   constructor() {
-    this.scene.add(new THREE.HemisphereLight(0xf5f1d5, 0x4d6057, 3));
-    const light = new THREE.DirectionalLight(0xffe8ca, 3); light.position.set(-2, 4, 1); this.scene.add(light);
-    this.scene.add(this.root); this.root.add(this.rifle, this.pistol, this.sniper, this.shotgun); this.root.scale.setScalar(0.65);
-    const gun = new THREE.MeshStandardMaterial({ color: 0x52605a, metalness: 0.2, roughness: 0.53 });
-    const steel = new THREE.MeshStandardMaterial({ color: 0x303b37, metalness: 0.25, roughness: 0.48 });
-    box(this.rifle, [0.14, 0.17, 0.55], [0, 0, -0.2], gun);
-    box(this.rifle, [0.11, 0.12, 0.34], [0, -0.01, -0.6], steel);
-    box(this.rifle, [0.052, 0.055, 0.28], [0, 0.02, -0.88], steel);
-    box(this.rifle, [0.12, 0.2, 0.27], [0, -0.025, 0.16], gun);
-    const mag = box(this.rifle, [0.09, 0.27, 0.14], [0, -0.2, -0.2], steel); mag.rotation.x = -0.15;
-    box(this.rifle, [0.08, 0.19, 0.1], [0, -0.15, 0.03], steel);
-    box(this.rifle, [0.14, 0.02, 0.62], [0, 0.1, -0.27], steel);
-    for (let z = -0.68; z < -0.35; z += 0.045) box(this.rifle, [0.125, 0.02, 0.015], [0, 0.07, z], materials.trim);
-    box(this.rifle, [0.08, 0.035, 0.13], [0, 0.17, -0.18], steel);
-    for (const x of [-0.045, 0.045]) box(this.rifle, [0.014, 0.1, 0.1], [x, 0.13, -0.18], steel);
-    box(this.rifle, [0.04, 0.075, 0.045], [0, 0.085, -0.73], steel);
-    box(this.rifle, [0.018, 0.04, 0.025], [0, 0.135, -0.73], materials.orange);
-    box(this.rifle, [0.145, 0.06, 0.12], [0, 0.005, -0.17], materials.orange);
-    box(this.pistol, [0.11, 0.12, 0.34], [0, 0, -0.24], steel);
-    box(this.pistol, [0.1, 0.045, 0.3], [0, 0.07, -0.24], gun);
-    const grip = box(this.pistol, [0.09, 0.24, 0.13], [0, -0.15, -0.13], gun); grip.rotation.x = -0.2;
-    box(this.pistol, [0.026, 0.025, 0.025], [0, 0.105, -0.36], materials.orange);
-    // Sniper: long barrel, box scope and a sliding bolt handle.
-    box(this.sniper, [0.13, 0.16, 0.62], [0, 0, -0.25], gun);
-    box(this.sniper, [0.1, 0.12, 0.42], [0, -0.01, -0.72], steel);
-    box(this.sniper, [0.045, 0.045, 0.5], [0, 0.03, -1.12], steel);
-    box(this.sniper, [0.12, 0.18, 0.3], [0, -0.025, 0.14], gun);
-    box(this.sniper, [0.14, 0.22, 0.38], [0, -0.04, 0.38], gun);
-    box(this.sniper, [0.1, 0.1, 0.34], [0, 0.19, -0.18], steel);
-    box(this.sniper, [0.12, 0.14, 0.05], [0, 0.19, -0.37], materials.orange);
-    box(this.sniper, [0.09, 0.12, 0.05], [0, 0.19, 0.01], steel);
-    box(this.sniper, [0.05, 0.06, 0.05], [0, 0.13, -0.02], steel);
-    this.sniperBolt = box(this.sniper, [0.13, 0.035, 0.035], [0.1, 0.055, -0.08], steel);
-    box(this.sniper, [0.05, 0.12, 0.12], [0, -0.16, -0.14], steel);
-    // Shotgun: thick barrel, tube magazine and pump handle.
-    box(this.shotgun, [0.15, 0.17, 0.5], [0, 0, -0.2], gun);
-    box(this.shotgun, [0.1, 0.1, 0.6], [0, 0.03, -0.72], steel);
-    box(this.shotgun, [0.075, 0.075, 0.48], [0, -0.065, -0.63], steel);
-    box(this.shotgun, [0.13, 0.1, 0.24], [0, -0.055, -0.65], materials.trim);
-    box(this.shotgun, [0.13, 0.2, 0.3], [0, -0.02, 0.16], gun);
-    box(this.shotgun, [0.14, 0.24, 0.36], [0, -0.05, 0.38], gun);
-    box(this.shotgun, [0.11, 0.13, 0.2], [0, -0.02, 0.24], gun);
-    box(this.shotgun, [0.03, 0.03, 0.04], [0, 0.085, -1.02], materials.orange);
-    const glove = new THREE.MeshStandardMaterial({ color: 0x5d6453, roughness: 1 });
-    const arm = new THREE.MeshStandardMaterial({ color: 0x727b61, roughness: 1 });
-    for (const weapon of [this.rifle, this.pistol, this.sniper, this.shotgun]) {
-      box(weapon, [0.12, 0.15, 0.15], [0, -0.16, -0.02], glove);
-      const forearm = box(weapon, [0.15, 0.15, 0.4], [0.07, -0.24, 0.2], arm); forearm.rotation.z = 0.3; forearm.rotation.y = 0.25;
-    }
-    for (const [weapon, z] of [[this.rifle, -0.52], [this.sniper, -0.72], [this.shotgun, -0.62]] as const) {
-      box(weapon, [0.12, 0.13, 0.18], [-0.07, -0.09, z], glove);
-      const support = box(weapon, [0.14, 0.14, 0.5], [-0.2, -0.21, z + 0.26], arm); support.rotation.y = -0.5; support.rotation.x = 0.3;
-    }
-    this.flash = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), new THREE.MeshBasicMaterial({ color: 0xffdd8c, transparent: true, opacity: 0.95 }));
-    this.flash.scale.set(0.8, 0.8, 2.4); this.root.add(this.flash); this.flash.visible = false;
+    this.scene.add(new T.HemisphereLight(0xe3edff, 0x978470, 1.08));
+
+    const fill = new T.DirectionalLight(0xc8dffe, 1.9);
+    fill.position.set(3, 2, 1);
+    this.scene.add(this.root, this.sun, fill);
+    this.root.scale.setScalar(0.001);
+    for (const { model } of Object.values(this.guns)) this.root.add(model);
+    this.root.add(this.flash, this.light);
+    this.flash.visible = false;
   }
-  fire() { this.recoil = 1; this.flashTime = 0.055; }
-  update(dt: number, arsenal: Arsenal, player: Player, aiming: boolean) {
-    this.time += dt; this.recoil = Math.max(0, this.recoil - dt * 8); this.flashTime = Math.max(0, this.flashTime - dt);
-    this.aim = THREE.MathUtils.lerp(this.aim, aiming ? 1 : 0, 1 - Math.exp(-dt * 16));
-    const selected = arsenal.selected;
-    this.rifle.visible = selected === 'rifle'; this.pistol.visible = selected === 'pistol';
-    this.sniper.visible = selected === 'sniper'; this.shotgun.visible = selected === 'shotgun';
-    const scoped = selected === 'sniper' && this.aim > 0.8;
-    this.root.visible = player.health.alive && !scoped;
-    this.flash.visible = this.flashTime > 0; this.flash.position.set(0, 0.02, this.flashZ[selected]);
-    this.flash.rotation.z = this.time * 47;
-    const bob = (player.moving && player.grounded ? Math.sin(this.time * (player.sprinting ? 14 : 10)) * 0.014 : Math.sin(this.time * 1.7) * 0.002) * (1 - this.aim * 0.82);
-    const reloadProgress = arsenal.reloading ? Math.sin((1 - arsenal.reloadRemaining / arsenal.config.reload) * Math.PI) : 0;
-    if (this.sniperBolt) {
-      const boltProgress = selected === 'sniper' && arsenal.config.bolt && arsenal.boltRemaining > 0
-        ? 1 - arsenal.boltRemaining / arsenal.config.bolt : 0;
-      const cycle = Math.sin(boltProgress * Math.PI);
-      this.sniperBolt.position.x = 0.1 + cycle * 0.07;
-      this.sniperBolt.rotation.z = cycle * 0.35;
+  private display = new T.Scene();
+  private subject = new T.Group();
+  private showing?: WeaponId;
+  preview(renderer: T.WebGLRenderer, id: WeaponId, canvas: HTMLCanvasElement, yaw: number, pitch: number) {
+    if (!this.showing) {
+      const key = new T.DirectionalLight(0xffdfb8, 5);
+      key.position.set(1, 3, 1);
+      const rim = new T.DirectionalLight(0x98bfff, 6);
+      rim.position.set(-1, 2, -2);
+      this.display.add(key, rim, new T.HemisphereLight(0xffffff, 0x8090ad, 2), this.subject);
+      this.display.background = new T.Color(0x343b43);
+      this.subject.rotation.order = 'XYZ';
     }
-    const pose = this.aimPose[selected];
+    if (this.showing !== id) {
+      this.subject.clear();
+      const { model, hand, action, mag } = this.guns[id];
+      const copy = model.clone();
+      copy.visible = true;
+      copy.children[model.children.indexOf(hand)].visible = false;
+      copy.children[model.children.indexOf(action)].position.set(0, 0, 0);
+      copy.children[model.children.indexOf(action)].rotation.set(0, 0, 0);
+      copy.children[model.children.indexOf(mag)].position.y = 0;
+      copy.position.set(0, id === 'pistol' ? 60 : 30, -(muzzleZ[id] + (id === 'pistol' ? 50 : 320)) / 2);
+      this.subject.add(copy);
+      this.showing = id;
+    }
+    this.display.environment = this.scene.environment;
+    this.subject.rotation.set(pitch, Math.PI / 2 + yaw, 0);
+    const h = id === 'pistol' ? 154 : id === 'sniper' ? 265 : 233,
+      w = (h * canvas.width) / canvas.height;
+    const camera = new T.OrthographicCamera(-w, w, h, -h, 1, 4000);
+    camera.position.z = 2000;
+    const old = renderer.getViewport(new T.Vector4()),
+      auto = renderer.autoClear;
+    const width = Math.min(old.z, (old.w * w) / h, 1024),
+      height = (width * h) / w;
+    renderer.autoClear = true;
+    renderer.setViewport(0, 0, width, height);
+    renderer.render(this.display, camera);
+    const ratio = renderer.getPixelRatio();
+    canvas
+      .getContext('2d')!
+      .drawImage(
+        renderer.domElement,
+        0,
+        renderer.domElement.height - height * ratio,
+        width * ratio,
+        height * ratio,
+        0,
+        0,
+        canvas.width,
+        canvas.height
+      );
+    renderer.setViewport(old);
+    renderer.autoClear = auto;
+  }
+  lightFrom(camera: T.Camera, solids: T.Object3D[], dt: number) {
+    this.shadowProbe.ray.origin.copy(camera.position);
+    const shade = this.shadowProbe.intersectObjects(solids, false).length > 0;
+    this.sun.intensity = damp(this.sun.intensity, shade ? 0.32 : 4.6, 17, dt);
+    const local = camera.quaternion.clone().invert();
+    this.sun.position.copy(this.toLight).applyQuaternion(local);
+    this.scene.environmentRotation.setFromQuaternion(local);
+  }
+  fire() {
+    this.flashTime = 0.054;
+    this.flash.material.rotation = Math.random() * 6;
+    this.flash.scale.setScalar(330 + Math.random() * 130);
+  }
+  update(dt: number, a: Arsenal, m: Motion, alive: boolean, yaw: number, pitch: number) {
+    this.time += dt;
+    this.flashTime = Math.max(0, this.flashTime - dt);
+    const id = a.selected;
+    if (this.last !== id) {
+      this.last = id;
+      this.draw = 1;
+      this.flashTime = 0;
+    }
+    this.draw = damp(this.draw, 0, 16, dt);
+    this.swayX = damp(this.swayX + T.MathUtils.clamp(yaw - this.yaw, -0.09, 0.09), 0, 12, dt);
+    this.swayY = damp(this.swayY + T.MathUtils.clamp(pitch - this.pitch, -0.09, 0.09), 0, 12, dt);
+    this.yaw = yaw;
+    this.pitch = pitch;
+    const { model, hand, action, mag } = this.guns[id];
+    for (const gun of Object.values(this.guns)) gun.model.visible = gun.model === model;
+    const ads = m.aim,
+      hip = 1 - ads;
+    this.root.visible = alive && !(id === 'sniper' && ads > 0.78);
+    this.flash.visible = this.flashTime > 0;
+    this.flash.material.opacity = Math.min(1, this.flashTime * 35);
+    this.flash.position.set(0, 4, muzzleZ[id] - 43);
+    this.light.position.set(0, 95, muzzleZ[id] + 95);
+    this.light.intensity = this.flashTime * 25;
+    const reload = a.reloading ? Math.sin((Math.PI * a.reloadRemaining) / a.config.reload) : 0;
+    const shell = id === 'shotgun',
+      pistol = id === 'pistol';
+    const cycle = shell ? Math.sin(a.cooldown * a.config.rate * Math.PI) : 0;
+    const bolt = id === 'sniper' ? Math.sin((Math.PI * a.boltRemaining) / 1.1) : 0;
+    action.position.z = pistol ? m.kick * 46 : bolt * 94 + cycle * 79;
+    action.rotation.z = bolt * 0.69;
+    mag.position.y = -245 * reload ** 3;
+    hand.position.set(-71 * reload, -140 * reload, cycle * 79 + reload * (shell ? 210 : 240));
+    const walk = Math.sin(m.stride) * m.travel,
+      bob = Math.cos(m.stride * 2) * m.travel;
+    const x = pistol ? 0.142 : 0.199,
+      y = pistol ? 0.158 : 0.212;
     this.root.position.set(
-      THREE.MathUtils.lerp(0.25, pose.x, this.aim),
-      THREE.MathUtils.lerp(-0.27, pose.y, this.aim) + bob - reloadProgress * 0.18,
-      THREE.MathUtils.lerp(-0.5, pose.z, this.aim) + this.recoil * 0.065,
+      hip * (x + 0.014 * walk + 0.06 * this.swayX - 0.018 * m.lateral - 0.075 * m.run) + reload * 0.033,
+      -hip * y -
+        (ads * sightHeight[id]) / 1000 +
+        hip *
+          (0.009 * bob + 0.002 * Math.sin(this.time * 2) - 0.045 * this.swayY - 0.024 * m.vertical - 0.043 * m.run) -
+        0.042 * reload -
+        0.28 * this.draw -
+        0.42 * m.impact +
+        m.kick * 0.008,
+      (pistol ? -0.419 : -0.396) + ads * 0.058 + m.kick * 0.045 - 0.043 * m.run - 0.022 * reload
     );
     this.root.rotation.set(
-      this.recoil * 0.08 - reloadProgress * 0.3,
-      -0.02 * (1 - this.aim),
-      reloadProgress * -0.5 + (player.sprinting ? -0.15 : 0),
+      hip * (0.073 - 0.08 * this.swayY - 0.073 * m.vertical) +
+        m.kick * (pistol ? 0.17 : 0.075) -
+        0.55 * this.draw +
+        0.16 * reload -
+        0.14 * m.run,
+      hip * (0.123 + 0.012 * walk - 0.145 * this.swayX + 0.49 * m.run) + 0.22 * reload,
+      hip * (-0.056 - 0.086 * m.lateral + 0.018 * walk - 0.49 * m.run) - 0.82 * reload + 0.12 * bolt + m.roll
     );
   }
-  resize(w: number, h: number) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
+  resize(w: number, h: number) {
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
 }
