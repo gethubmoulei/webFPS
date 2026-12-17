@@ -1,0 +1,22 @@
+RANGE 07 • Music and field recordings
+
+'Legionnaire' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+2022 Remaster / legion.mp3
+https://www.scottbuckley.com.au/library/legionnaire-2022/
+
+'The Encounter' by Scott Buckley - released under CC-BY 4.0. www.scottbuckley.com.au
+Monomyth / encounter.mp3
+https://www.scottbuckley.com.au/library/the-encounter/
+
+License for both tracks
+https://creativecommons.org/licenses/by/4.0/
+Original MP3 files. In-game playback uses start cues, looping, volume automation and filtering.
+
+Gunshot Sounds by Tabasco (Vincent Sevedge), copyright (c) 2009 Vincent Sevedge
+https://opengameart.org/content/gunshot-sounds
+Original archive https://opengameart.org/sites/default/files/sounds.zip
+Creative Commons Attribution 3.0 Unported, per the included creativecommons.txt
+https://creativecommons.org/licenses/by/3.0/
+range.wav contains 14 edited excerpts of cz.wav, sks.wav, mosin.wav and shotty.wav.
+Edits include mono conversion, trimming, EQ, transient shaping, level matching and fades.
+Playback includes layering, pitch variations and room simulation.

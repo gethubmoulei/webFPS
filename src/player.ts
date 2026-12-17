@@ -30,7 +30,7 @@ export class Player {
   get regenerating() {
     return this.health.alive && this.health.value < MAX_HEALTH && this.health.sinceDamage >= PLAYER.regenDelay;
   }
-  update(dt: number, input: Input, world: World, firing: boolean) {
+  update(dt: number, input: Input, world: World, firing: boolean, mobility = 1) {
     this.damageFlash = Math.max(0, this.damageFlash - dt * 1.8);
     this.protection = Math.max(0, this.protection - dt);
     if (!this.health.alive) {
@@ -49,13 +49,13 @@ export class Player {
     const direction = new THREE.Vector3(
       Number(input.keys.has('KeyD')) - Number(input.keys.has('KeyA')),
       0,
-      Number(input.keys.has('KeyS')) - Number(input.keys.has('KeyW'))
+      Number(input.keys.has('KeyS')) - Number(input.keys.has('KeyW')),
     );
     this.moving = direction.lengthSq() > 0;
     if (this.moving) direction.normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), input.yaw);
     this.sprinting =
       (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight')) && !this.crouched && !firing && this.moving;
-    const speed = this.crouched ? PLAYER.crouch : this.sprinting ? PLAYER.sprint : PLAYER.walk;
+    const speed = mobility * (this.crouched ? PLAYER.crouch : this.sprinting ? PLAYER.sprint : PLAYER.walk);
     const smoothing = 1 - Math.exp(-dt * (this.grounded ? 20 : 7));
     this.velocity.x = THREE.MathUtils.lerp(this.velocity.x, direction.x * speed, smoothing);
     this.velocity.z = THREE.MathUtils.lerp(this.velocity.z, direction.z * speed, smoothing);

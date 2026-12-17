@@ -15,17 +15,17 @@ export class Effects {
       transparent: true,
       opacity: 0.86,
     }),
-    110
+    110,
   );
   private sparks = new T.InstancedMesh(
     new T.SphereGeometry(0.012, 5, 4),
     new T.MeshBasicMaterial({ color: 0xffc066, toneMapped: false }),
-    160
+    160,
   );
   private shells = new T.InstancedMesh(
     new T.CylinderGeometry(0.009, 0.009, 0.045, 10),
     new T.MeshStandardMaterial({ color: 0xd79c45, metalness: 0.7, roughness: 0.31 }),
-    22
+    22,
   );
   private pool = Array.from({ length: 160 }, () => ({ p: new V(), v: new V(), life: 0 }));
   private brass = Array.from({ length: 22 }, () => ({ p: new V(), v: new V(), life: 0, floor: 0 }));
@@ -44,6 +44,16 @@ export class Effects {
     for (const { sprite } of this.flashes) {
       sprite.visible = false;
       scene.add(sprite);
+    }
+  }
+  explosion(point: T.Vector3) {
+    this.burst(point, 9);
+    for (let i = 0; i < 62; i++) {
+      const s = this.pool[this.spark++ % this.pool.length];
+      s.p.copy(point);
+      s.v.randomDirection().multiplyScalar(3 + Math.random() * 13);
+      s.v.y = Math.abs(s.v.y) + 1;
+      s.life = 0.13 + Math.random() * 0.59;
     }
   }
   eject(cam: T.Camera, floor: number) {

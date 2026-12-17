@@ -31,8 +31,10 @@ function body(parent: T.Group) {
     part(new T.SphereGeometry(1, 14, 10).scale(w, h, d), mat, x, y, z);
   return { panel, oval };
 }
-function build(role: Role) {
-  const red = trims[role];
+const skin = new T.MeshStandardMaterial({ color: 0x788475, roughness: 0.93 });
+const infection = new T.MeshStandardMaterial({ color: 0xe13618, emissive: 0xa01803 });
+function build(role: Role, infected: boolean) {
+  const red = infected ? infection : trims[role];
   const model = new T.Group(),
     head = new T.Group(),
     arms = new T.Group(),
@@ -66,33 +68,50 @@ function build(role: Role) {
     a.oval(fabric, 0.267 * side, -0.071, -0.061, 0.103, 0.185, 0.118).rotation.x = 0.34;
     a.panel(red, 0.26 * side, -0.018, -0.047, 0.193, 0.168, 0.222, 0.048);
     a.panel(black, 0.264 * side, -0.086, -0.046, 0.192, 0.035, 0.227);
+    if (infected) {
+      const x = side * 0.255;
+      a.oval(skin, x, -0.15, -0.32, 0.085, 0.079, 0.23).rotation.x = 0.18;
+      a.oval(skin, x, -0.116, -0.55, 0.07, 0.052, 0.093);
+      for (let j = 0; j < 4; j++)
+        a.oval(skin, x + (j - 1.5) * 0.032, -0.137, -0.637, 0.014, 0.017, 0.057).rotation.x = -0.39;
+      h.oval(lens, side * 0.064, 0, -0.147, 0.03, 0.021, 0.019);
+      continue;
+    }
     a.oval(armor, 0.211 * side, -0.16, -0.239, 0.093, 0.092, 0.192).rotation.y = side * 0.47;
     a.oval(black, 0.108 * side, -0.123, -0.373, 0.085, 0.086, 0.104);
     h.oval(armor, 0.147 * side, 0, 0.017, 0.045, 0.091, 0.066);
     h.panel(red, 0.171 * side, 0, 0.014, 0.027, 0.067, 0.061);
   }
-  a.panel(black, 0.068, -0.073, -0.333, 0.092, 0.109, 0.568);
-  a.panel(armor, 0.068, -0.023, -0.308, 0.068, 0.033, 0.392);
-  a.panel(black, 0.068, 0.013, -0.293, 0.053, 0.066, 0.089);
-  a.panel(armor, 0.068, -0.174, -0.371, 0.065, 0.19, 0.091).rotation.x = 0.18;
-  a.panel(armor, 0.068, -0.061, -0.637, 0.052, 0.052, 0.251);
-  a.panel(black, 0.068, -0.061, -0.735, 0.07, 0.07, 0.1);
-  a.panel(red, 0.068, -0.06, -0.703, 0.075, 0.075, 0.017);
-  h.oval(black, 0, -0.025, 0, 0.139, 0.187, 0.141);
-  h.oval(armor, 0, 0.061, 0.004, 0.17, 0.144, 0.17);
-  h.panel(armor, 0, 0.07, -0.077, 0.318, 0.1, 0.222, 0.038);
-  h.panel(red, 0, 0.115, -0.115, 0.078, 0.077, 0.095);
-  h.panel(black, 0, 0, -0.126, 0.288, 0.098, 0.103, 0.029);
-  h.panel(lens, 0, 0.002, -0.165, 0.253, 0.048, 0.035, 0.017);
-  h.panel(armor, 0, -0.089, -0.125, 0.129, 0.099, 0.074, 0.031);
-  for (let k = 0; k < 3; k++) h.panel(black, 0, -0.07 - k * 0.021, -0.162, 0.077, 0.009, 0.012);
-  if (role === 'marksman') {
-    a.panel(armor, 0.068, 0.028, -0.388, 0.062, 0.07, 0.21);
-    a.panel(lens, 0.068, 0.028, -0.495, 0.041, 0.041, 0.01);
-    a.panel(black, 0.068, -0.061, -0.876, 0.046, 0.046, 0.21);
-  } else if (role === 'scout') {
-    panel(red, 0, 1.23, 0.135, 0.29, 0.14, 0.065);
-    h.panel(red, 0, 0.068, -0.195, 0.196, 0.024, 0.038);
+  if (infected) {
+    h.oval(skin, 0, 0, 0, 0.154, 0.195, 0.161);
+    h.oval(black, 0, -0.093, -0.138, 0.064, 0.059, 0.028);
+    h.oval(infection, 0, -0.113, -0.158, 0.039, 0.023, 0.011);
+    for (let j = 0; j < 7; j++)
+      h.oval(j % 2 ? infection : armor, 0.105, 0.07 + j * 0.012, -0.055 + j * 0.018, 0.029, 0.04, 0.03);
+  } else {
+    a.panel(black, 0.068, -0.073, -0.333, 0.092, 0.109, 0.568);
+    a.panel(armor, 0.068, -0.023, -0.308, 0.068, 0.033, 0.392);
+    a.panel(black, 0.068, 0.013, -0.293, 0.053, 0.066, 0.089);
+    a.panel(armor, 0.068, -0.174, -0.371, 0.065, 0.19, 0.091).rotation.x = 0.18;
+    a.panel(armor, 0.068, -0.061, -0.637, 0.052, 0.052, 0.251);
+    a.panel(black, 0.068, -0.061, -0.735, 0.07, 0.07, 0.1);
+    a.panel(red, 0.068, -0.06, -0.703, 0.075, 0.075, 0.017);
+    h.oval(black, 0, -0.025, 0, 0.139, 0.187, 0.141);
+    h.oval(armor, 0, 0.061, 0.004, 0.17, 0.144, 0.17);
+    h.panel(armor, 0, 0.07, -0.077, 0.318, 0.1, 0.222, 0.038);
+    h.panel(red, 0, 0.115, -0.115, 0.078, 0.077, 0.095);
+    h.panel(black, 0, 0, -0.126, 0.288, 0.098, 0.103, 0.029);
+    h.panel(lens, 0, 0.002, -0.165, 0.253, 0.048, 0.035, 0.017);
+    h.panel(armor, 0, -0.089, -0.125, 0.129, 0.099, 0.074, 0.031);
+    for (let k = 0; k < 3; k++) h.panel(black, 0, -0.07 - k * 0.021, -0.162, 0.077, 0.009, 0.012);
+    if (role === 'marksman') {
+      a.panel(armor, 0.068, 0.028, -0.388, 0.062, 0.07, 0.21);
+      a.panel(lens, 0.068, 0.028, -0.495, 0.041, 0.041, 0.01);
+      a.panel(black, 0.068, -0.061, -0.876, 0.046, 0.046, 0.21);
+    } else if (role === 'scout') {
+      panel(red, 0, 1.23, 0.135, 0.29, 0.14, 0.065);
+      h.panel(red, 0, 0.068, -0.195, 0.196, 0.024, 0.038);
+    }
   }
   batch(model);
   batch(arms);
@@ -100,12 +119,13 @@ function build(role: Role) {
   arms.position.y = 1.395;
   head.position.y = 1.624;
   head.traverse((o) => (o.userData.zone = 'head'));
+  for (const limb of [...legs, arms]) limb.traverse((o) => (o.userData.zone = 'limb'));
   model.add(head, arms, ...legs);
   return model;
 }
-const templates: Partial<Record<Role, T.Group>> = {};
-export function sentry(role: Role) {
-  const source = (templates[role] ??= build(role));
+const templates: Partial<Record<Role | 'infected', T.Group>> = {};
+export function sentry(role: Role, infected = false) {
+  const source = (templates[infected ? 'infected' : role] ??= build(role, infected));
   const mesh = source.clone();
   const [head, arms, ...legs] = mesh.children.slice(-4);
   return { mesh, head, arms, legs };

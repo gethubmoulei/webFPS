@@ -74,7 +74,7 @@ describe('武器弹药与时序', () => {
     arsenal.switchTo('pistol'); expect(arsenal.reloading).toBe(false);
     arsenal.update(0.3); arsenal.fire(); expect(arsenal.ammo.pistol).toBe(11);
     arsenal.update(5); arsenal.switchTo('rifle'); expect(arsenal.ammo.rifle).toBe(29);
-    arsenal.reset(); expect(arsenal.ammo).toEqual({rifle:30,pistol:12,sniper:5,shotgun:8});
+    arsenal.reset(); expect(arsenal.ammo).toEqual({rifle:30,pistol:12,sniper:5,shotgun:8,lmg:80});
   });
   it('满弹匣不换弹，重复换弹不会延长计时', () => {
     const arsenal = new Arsenal(); expect(arsenal.reload()).toBe(false);

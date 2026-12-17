@@ -1,3 +1,5 @@
+import type { Ordnance } from './ordnance';
+import { deployment } from './tactics';
 import type { Arsenal } from './combat';
 import type { Player } from './player';
 import type { Bot } from './bots';
@@ -22,6 +24,7 @@ export class HUD {
     this.root.id = 'interface';
     this.root.innerHTML = `${menu}
     <section id="combat">
+      <div id="whiteout"></div><div id="wave"></div>
       <div id="scope"></div><div id="hurt"></div><canvas id="damage-ring"></canvas>
       <div class="radar" id="radar">
         <div class="map-title">荒漠城区 <span>108 × 108 M</span></div>
@@ -30,7 +33,7 @@ export class HUD {
         <div class="map-help"><span id="altitude"></span><small>Tab · 地图</small></div>
         <div class="map-key"><span>▲ 自己</span><span>● 敌人</span><span>■ 高台</span><span>↑ 上坡方向</span></div>
         </div>
-      <div class="score">击杀 <b id="kills"></b> 阵亡 <b id="deaths"></b> 人机 <b id="bots-alive"></b></div>
+      <div class="score">击杀 <b id="kills"></b> 阵亡 <b id="deaths"></b> 敌人 <b id="bots-alive"></b></div>
       <div id="kill-feed"></div>
       <div id="crosshair"><i></i><b></b></div><div id="hitmarker">×</div><div id="hit-info"></div>
       <div id="notice"></div>
@@ -39,11 +42,11 @@ export class HUD {
         <div class="track"><div id="health-fill"></div></div>
       </div>
       <div class="weapon">
-        <div class="slots"><span id="slot-rifle">1</span><span id="slot-pistol">2</span><span id="slot-sniper">3</span><span id="slot-shotgun">4</span></div>
+        <div id="stock"></div><div class="slots"><span id="slot-rifle">1</span><span id="slot-pistol">2</span><span id="slot-sniper">3</span><span id="slot-shotgun">4</span><span id="slot-lmg">5</span></div>
         <div class="ammo"><div><b id="weapon-label"></b><br><span id="weapon-name"></span></div><strong id="ammo"></strong> / <b id="capacity"></b></div>
         <div id="reload-status"></div><div id="reload-fill"></div>
       </div>
-      <div id="death-screen" hidden>重新集结 <strong id="respawn-count"></strong> 秒后返回训练场</div>
+      <div id="death-screen" hidden><span id="result">重新集结</span> <strong id="respawn-count"></strong> 秒后重新部署</div>
     </section>`;
     app.append(this.root);
     this.root.querySelectorAll<HTMLElement>('[id]').forEach((e) => (this.el[e.id] = e));
@@ -92,7 +95,11 @@ export class HUD {
     document.addEventListener('keydown', (e) => {
       if (this.el.menu.hidden || e.repeat) return;
       if (e.code === 'KeyM') this.el.sound.click();
-      if (e.code === 'Enter' && !this.root.querySelector('dialog[open]') && !(e.target instanceof HTMLButtonElement))
+      if (
+        e.code === 'Enter' &&
+        !this.root.querySelector('dialog[open]') &&
+        !(e.target instanceof HTMLButtonElement)
+      )
         this.el.start.click();
     });
     try {
@@ -110,7 +117,7 @@ export class HUD {
   onWeapon(
     arsenal: Arsenal,
     fn: (id: WeaponId) => void,
-    render: (id: WeaponId, canvas: HTMLCanvasElement, yaw: number, pitch: number) => void
+    render: (id: WeaponId, canvas: HTMLCanvasElement, yaw: number, pitch: number) => void,
   ) {
     const choices = this.el.armory.querySelectorAll<HTMLButtonElement>('.choice');
     const canvas = this.el.preview as HTMLCanvasElement;
@@ -124,6 +131,17 @@ export class HUD {
       }
       id = weapon;
       this.setText('model-name', WEAPONS[id].label);
+      const w = WEAPONS[id];
+      this.setText(
+        'stats',
+        [
+          Math.round(60 * w.rate) + ' 发/分',
+          w.reload + ' 秒装填',
+          w.minDamageFactor === 1
+            ? '全程无衰减'
+            : w.falloffStart + '–' + w.falloffEnd + ' m 衰减至 ' + Math.round(w.damage * w.minDamageFactor),
+        ].join('   ·   '),
+      );
       render(id, canvas, yaw, pitch);
     };
     canvas.onpointerdown = (e) => canvas.setPointerCapture(e.pointerId);
@@ -148,8 +166,36 @@ export class HUD {
           fn(c.dataset.weapon as WeaponId);
           (this.el.armory as HTMLDialogElement).close();
           this.el.start.focus();
-        })
+        }),
     );
+  }
+  onMode(fn: () => void, music: (v: number) => void) {
+    this.el.alternate.onclick = fn;
+    const slider = this.el.music as HTMLInputElement;
+    try {
+      slider.value = localStorage.getItem('range07.music') ?? '48';
+    } catch {}
+    const apply = () => {
+      this.setText('music-value', slider.value + '%');
+      music(Number(slider.value) / 100);
+    };
+    slider.oninput = () => {
+      apply();
+      try {
+        localStorage.setItem('range07.music', slider.value);
+      } catch {}
+    };
+    apply();
+  }
+  tactical(gear: Ordnance, wave: number, delay: number, kills: number) {
+    const { frag, flash, smoke } = gear.stock;
+    this.setText('stock', `G 手雷 ×${frag}    Q 闪光 ×${flash}    E 烟雾 ×${smoke}`);
+    this.el.whiteout.style.opacity = String(Math.min(0.96, gear.blind * 1.12));
+    this.setText(
+      'wave',
+      wave ? (delay ? `区域肃清  /  ${Math.ceil(delay)} 秒后补给` : `感染生存  /  第 ${wave} 波`) : '',
+    );
+    this.setText('result', wave ? `第 ${wave} 波 · 击杀 ${kills} · 从首波重开` : '重新集结');
   }
   onStart(fn: () => void) {
     this.el.start.addEventListener('click', fn);
@@ -187,9 +233,13 @@ export class HUD {
     this.el.hitmarker.animate([{ scale: 1.35 }, { scale: 1 }], { duration: 135, easing: 'ease-out' });
     this.el['hit-info'].classList.toggle('headshot', headshot);
   }
-  aiming(aiming: boolean, scoped: boolean) {
+  aiming(aiming: boolean, scope: number) {
     this.root.classList.toggle('aiming', aiming);
-    this.root.classList.toggle('scoped', scoped);
+    this.root.classList.toggle('scoped', scope > 0.6);
+    if (scope > 0.6) {
+      this.el.scope.style.opacity = String(Math.min(1, (scope - 0.6) / 0.18));
+      this.el.scope.style.transform = 'translate(-50%, -50%) scale(' + (0.72 + scope * 0.28) + ')';
+    }
   }
   hitFrom(bearing: number, damage: number) {
     this.damageIndicators.add(bearing, damage);
@@ -251,7 +301,11 @@ export class HUD {
     button.setAttribute('aria-label', value ? '开启音效' : '关闭音效');
     button.title = button.getAttribute('aria-label') + ' (M)';
   }
-  phase(phase: GamePhase) {
+  phase(phase: GamePhase, wave = 0) {
+    this.setText('alternate-label', wave ? '自由交战' : '感染生存');
+    this.el.alternate.querySelector('small')!.textContent = phase === 'paused' ? '新对局' : '无尽波次';
+    this.setText('mode-label', wave ? '感染生存' : '自由交战');
+    this.setText('mode-info', wave ? '第 ' + wave + ' 波' : deployment.length + ' 名人机');
     this.root.classList.toggle('playing', phase === 'playing');
     this.root.classList.toggle('paused', phase === 'paused');
     if (phase === 'paused') this.el.start.focus();
@@ -281,7 +335,7 @@ export class HUD {
     deaths: number,
     hitTime: number,
     feedTime: number,
-    fps: number
+    fps: number,
   ) {
     this.setText('kills', String(kills).padStart(2, '0'));
     this.setText('deaths', String(deaths).padStart(2, '0'));
@@ -301,7 +355,7 @@ export class HUD {
             ? '跳跃'
             : player.sprinting
               ? '奔跑'
-              : '站立'
+              : '站立',
     );
     this.setText(
       'protection',
@@ -315,8 +369,9 @@ export class HUD {
               ? '生命垂危'
               : health < 100
                 ? `恢复 ${Math.ceil(player.regenDelayRemaining)}s`
-                : '状态正常'
+                : '状态正常',
     );
+    this.root.classList.toggle('reflex', arsenal.selected === 'rifle' || arsenal.selected === 'lmg');
     const weapon = arsenal.config,
       ammo = arsenal.ammo[arsenal.selected],
       reloading = arsenal.reloading;
@@ -334,13 +389,16 @@ export class HUD {
           ? `拉栓中 ${arsenal.boltRemaining.toFixed(1)}s`
           : ammo === 0
             ? '按 R 装填弹药'
-            : '备用弹药 ∞'
+            : '备用弹药 ∞',
     );
-    this.el['reload-fill'].style.width = reloading ? `${(1 - arsenal.reloadRemaining / weapon.reload) * 100}%` : '0%';
+    this.el['reload-fill'].style.width = reloading
+      ? `${(1 - arsenal.reloadRemaining / weapon.reload) * 100}%`
+      : '0%';
     this.el['slot-rifle'].classList.toggle('active-slot', arsenal.selected === 'rifle');
     this.el['slot-pistol'].classList.toggle('active-slot', arsenal.selected === 'pistol');
     this.el['slot-sniper'].classList.toggle('active-slot', arsenal.selected === 'sniper');
     this.el['slot-shotgun'].classList.toggle('active-slot', arsenal.selected === 'shotgun');
+    this.el['slot-lmg'].classList.toggle('active-slot', arsenal.selected === 'lmg');
     this.el.hurt.style.opacity = String(player.damageFlash);
     this.el.hitmarker.style.opacity = String(Math.min(1, hitTime * 8));
     this.el['hit-info'].style.opacity = String(Math.min(1, hitTime * 6));
@@ -359,13 +417,14 @@ export class HUD {
             ? '拉栓中'
             : ammo === 0
               ? '弹匣已空 · 按 R 换弹'
-              : ''
+              : '',
     );
     this.el.crosshair.style.setProperty(
       '--gap',
       (player.sprinting ? 15 : player.moving ? 10 : player.crouched ? 4 : 6) +
-        (arsenal.cooldown / (1 / weapon.rate)) * 8 +
-        'px'
+        arsenal.heat * 9 +
+        Math.min(1, arsenal.cooldown * weapon.rate) * 8 +
+        'px',
     );
     this.setText('fps', String(Math.round(fps)));
   }
@@ -451,7 +510,7 @@ export class HUD {
       }
     }
     for (const bot of bots)
-      if (bot.health.alive) {
+      if (bot.health.alive && !bot.obscured) {
         ctx.beginPath();
         ctx.arc(bot.position.x, bot.position.z, expanded ? 0.92 : 1.46, 0, Math.PI * 2);
         ctx.fillStyle = '#ff542d';

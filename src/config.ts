@@ -1,5 +1,5 @@
 export const PLAYER = { radius: 0.32, height: 1.8, crouchHeight: 1.05, headZone: 0.38, walk: 5, sprint: 8, crouch: 2.5, gravity: 22, jump: Math.sqrt(2 * 22 * 1.2), regenDelay: 4, regenRate: 12 };
-export const WEAPON_ORDER = ['rifle', 'pistol', 'sniper', 'shotgun'] as const;
+export const WEAPON_ORDER = ['rifle', 'pistol', 'sniper', 'shotgun', 'lmg'] as const;
 export type WeaponId = typeof WEAPON_ORDER[number];
 export type ReloadStyle = 'magazine' | 'shell';
 export interface WeaponConfig {
@@ -10,10 +10,15 @@ export interface WeaponConfig {
   pellets?: number; bolt?: number;
 }
 export const WEAPONS: Record<WeaponId, WeaponConfig> = {
+  lmg: {
+    id: 'lmg', name: '轻机枪', label: 'LM–80', damage: 30, capacity: 80, rate: 10, reload: 3.85,
+    automatic: true, spread: 0.016, headshotMultiplier: 1.65, falloffStart: 27, falloffEnd: 78, minDamageFactor: 0.64,
+    range: 135, aimFov: 55, aimSpreadScale: 0.19, recoil: 0.013, reloadStyle: 'magazine',
+  },
   rifle: {
     id: 'rifle', name: '突击步枪', label: 'AR–07', damage: 20, capacity: 30, rate: 8, reload: 1.6,
-    automatic: true, spread: 0.005, headshotMultiplier: 2, falloffStart: 18, falloffEnd: 60, minDamageFactor: 0.55,
-    range: 100, aimFov: 58, aimSpreadScale: 0.35, recoil: 0.009, reloadStyle: 'magazine',
+    automatic: true, spread: 0.011, headshotMultiplier: 2, falloffStart: 18, falloffEnd: 60, minDamageFactor: 0.55,
+    range: 100, aimFov: 58, aimSpreadScale: 0.17, recoil: 0.009, reloadStyle: 'magazine',
   },
   pistol: {
     id: 'pistol', name: '半自动手枪', label: 'P–12', damage: 34, capacity: 12, rate: 3, reload: 1.2,

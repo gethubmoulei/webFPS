@@ -12,6 +12,7 @@ export class Input {
   yaw = 0;
   pitch = 0;
   locked = false;
+  aimScale = 1;
   sensitivity = MOUSE_SENSITIVITY.default;
   onLockChange: (locked: boolean) => void = () => {};
   constructor(readonly canvas: HTMLCanvasElement, private readonly isScoped: () => boolean = () => false) {
@@ -29,7 +30,7 @@ export class Input {
     document.addEventListener('keyup', e => this.keys.delete(e.code));
     document.addEventListener('mousemove', e => {
       if (!this.locked) return;
-      const speed = 0.002 * this.sensitivity * (this.isScoped() ? MOUSE_SENSITIVITY.sniperAimScale : 1);
+      const speed = 0.002 * this.sensitivity * (this.isScoped() ? MOUSE_SENSITIVITY.sniperAimScale : this.aimScale);
       this.yaw -= e.movementX * speed;
       this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - e.movementY * speed));
     });

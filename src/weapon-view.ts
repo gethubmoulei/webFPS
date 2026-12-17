@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { ThrowView, animateGun, anchorSleeve } from './handling';
 import { buildWeapons, muzzleZ, sightHeight } from './armory';
 import { damp, type Motion } from './motion';
 import type { Arsenal } from './combat';
@@ -30,7 +31,7 @@ export function flare() {
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   return new T.Sprite(
-    new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
+    new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending }),
   );
 }
 
@@ -44,6 +45,7 @@ export class WeaponView {
   private toLight = new T.Vector3(-42, 32, -48).normalize();
   private shadowProbe = new T.Raycaster(new T.Vector3(), this.toLight, 0, 70);
   light = new T.PointLight(0xff9836, 0, 1.6);
+  throwing = new ThrowView(this.scene);
   private flashTime = 0;
   private time = 0;
   private swayX = 0;
@@ -78,20 +80,26 @@ export class WeaponView {
     }
     if (this.showing !== id) {
       this.subject.clear();
-      const { model, hand, action, mag } = this.guns[id];
+      const { model, hand, action, mag, grip, loader } = this.guns[id];
       const copy = model.clone();
       copy.visible = true;
       copy.children[model.children.indexOf(hand)].visible = false;
       copy.children[model.children.indexOf(action)].position.set(0, 0, 0);
       copy.children[model.children.indexOf(action)].rotation.set(0, 0, 0);
-      copy.children[model.children.indexOf(mag)].position.y = 0;
+      copy.children[model.children.indexOf(grip)].visible = false;
+      const clip = copy.children[model.children.indexOf(mag)];
+      clip.position.set(0, 0, 0);
+      clip.rotation.set(0, 0, 0);
+      const feed = copy.children[model.children.indexOf(loader)];
+      feed.visible = id === 'lmg';
+      feed.rotation.set(0, 0, 0);
       copy.position.set(0, id === 'pistol' ? 60 : 30, -(muzzleZ[id] + (id === 'pistol' ? 50 : 320)) / 2);
       this.subject.add(copy);
       this.showing = id;
     }
     this.display.environment = this.scene.environment;
     this.subject.rotation.set(pitch, Math.PI / 2 + yaw, 0);
-    const h = id === 'pistol' ? 154 : id === 'sniper' ? 265 : 233,
+    const h = id === 'pistol' ? 154 : id === 'sniper' || id === 'lmg' ? 265 : 233,
       w = (h * canvas.width) / canvas.height;
     const camera = new T.OrthographicCamera(-w, w, h, -h, 1, 4000);
     camera.position.z = 2000;
@@ -114,7 +122,7 @@ export class WeaponView {
         0,
         0,
         canvas.width,
-        canvas.height
+        canvas.height,
       );
     renderer.setViewport(old);
     renderer.autoClear = auto;
@@ -146,7 +154,7 @@ export class WeaponView {
     this.swayY = damp(this.swayY + T.MathUtils.clamp(pitch - this.pitch, -0.09, 0.09), 0, 12, dt);
     this.yaw = yaw;
     this.pitch = pitch;
-    const { model, hand, action, mag } = this.guns[id];
+    const { model } = this.guns[id];
     for (const gun of Object.values(this.guns)) gun.model.visible = gun.model === model;
     const ads = m.aim,
       hip = 1 - ads;
@@ -156,40 +164,54 @@ export class WeaponView {
     this.flash.position.set(0, 4, muzzleZ[id] - 43);
     this.light.position.set(0, 95, muzzleZ[id] + 95);
     this.light.intensity = this.flashTime * 25;
-    const reload = a.reloading ? Math.sin((Math.PI * a.reloadRemaining) / a.config.reload) : 0;
-    const shell = id === 'shotgun',
-      pistol = id === 'pistol';
-    const cycle = shell ? Math.sin(a.cooldown * a.config.rate * Math.PI) : 0;
-    const bolt = id === 'sniper' ? Math.sin((Math.PI * a.boltRemaining) / 1.1) : 0;
-    action.position.z = pistol ? m.kick * 46 : bolt * 94 + cycle * 79;
-    action.rotation.z = bolt * 0.69;
-    mag.position.y = -245 * reload ** 3;
-    hand.position.set(-71 * reload, -140 * reload, cycle * 79 + reload * (shell ? 210 : 240));
+    const { reload, seat, bolt, pistol, belt, toss, tilt } = animateGun(this.guns, a, m, this.throwing.time);
     const walk = Math.sin(m.stride) * m.travel,
       bob = Math.cos(m.stride * 2) * m.travel;
-    const x = pistol ? 0.142 : 0.199,
+    const align = 4 * ads * hip;
+    const x = pistol ? 0.142 : id === 'lmg' ? 0.218 : 0.199,
       y = pistol ? 0.158 : 0.212;
     this.root.position.set(
-      hip * (x + 0.014 * walk + 0.06 * this.swayX - 0.018 * m.lateral - 0.075 * m.run) + reload * 0.033,
+      hip * (x + 0.014 * walk + 0.06 * this.swayX - 0.018 * m.lateral - 0.075 * m.run) +
+        reload * 0.013 +
+        toss * 0.123 -
+        0.009 * align,
       -hip * y -
         (ads * sightHeight[id]) / 1000 +
         hip *
-          (0.009 * bob + 0.002 * Math.sin(this.time * 2) - 0.045 * this.swayY - 0.024 * m.vertical - 0.043 * m.run) -
-        0.042 * reload -
+          (0.009 * bob +
+            0.002 * Math.sin(this.time * 2) -
+            0.045 * this.swayY -
+            0.024 * m.vertical -
+            0.043 * m.run) -
+        (0.014 * seat - 0.112 * reload) -
+        0.19 * toss -
         0.28 * this.draw -
         0.42 * m.impact +
         m.kick * 0.008,
-      (pistol ? -0.419 : -0.396) + ads * 0.058 + m.kick * 0.045 - 0.043 * m.run - 0.022 * reload
+      (pistol ? -0.419 : id === 'lmg' ? -0.457 : -0.396) +
+        ads * 0.058 +
+        m.kick * (pistol ? 0.032 : 0.048) -
+        0.043 * m.run -
+        0.098 * reload,
     );
     this.root.rotation.set(
       hip * (0.073 - 0.08 * this.swayY - 0.073 * m.vertical) +
-        m.kick * (pistol ? 0.17 : 0.075) -
+        m.kick * (pistol ? 0.143 : belt ? 0.055 : 0.079) * (1 - ads * 0.54) -
+        0.45 * toss -
         0.55 * this.draw +
-        0.16 * reload -
+        0.13 * reload -
+        0.034 * seat -
         0.14 * m.run,
-      hip * (0.123 + 0.012 * walk - 0.145 * this.swayX + 0.49 * m.run) + 0.22 * reload,
-      hip * (-0.056 - 0.086 * m.lateral + 0.018 * walk - 0.49 * m.run) - 0.82 * reload + 0.12 * bolt + m.roll
+      hip * (0.123 + 0.012 * walk - 0.145 * this.swayX + 0.49 * m.run) + 0.32 * reload + m.drift * 0.55,
+      hip * (-0.056 - 0.086 * m.lateral + 0.018 * walk - 0.49 * m.run) -
+        tilt * reload +
+        0.12 * bolt +
+        m.roll -
+        0.065 * align -
+        toss * 0.46,
     );
+    anchorSleeve(this.guns[id].rear, 1);
+    anchorSleeve(this.guns[id].sleeve, -1);
   }
   resize(w: number, h: number) {
     this.camera.aspect = w / h;

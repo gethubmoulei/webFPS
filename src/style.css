@@ -192,11 +192,50 @@ h1 svg {
   background: linear-gradient(90deg, #fff7, transparent);
 }
 nav {
-  margin-top: clamp(28px, 7.3vh, 120px);
+  margin-top: clamp(28px, 4.5vh, 120px);
   display: grid;
   gap: clamp(8px, 1.45vh, 23px);
   width: 72%;
   min-width: 290px;
+}
+#alternate small {
+  margin-left: auto;
+  color: #ffab71;
+  font-size: 0.66em;
+  letter-spacing: 0.09em;
+}
+#mode-label,
+#mode-info {
+  font-weight: inherit;
+}
+#stock {
+  white-space: pre;
+  font-size: 13px;
+  margin-bottom: 10px;
+  color: #f9e2c4;
+  text-shadow: 0 1px 4px black;
+}
+#wave {
+  position: absolute;
+  top: 4vh;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, #12171cec 20% 80%, transparent);
+  color: #ffcf9e;
+  font-weight: 700;
+  padding: 10px 46px;
+  letter-spacing: 0.13em;
+}
+#wave:empty {
+  display: none;
+}
+#whiteout {
+  position: absolute;
+  inset: 0;
+  background: #fffdf0;
+  pointer-events: none;
+  z-index: 12;
+  opacity: 0;
 }
 nav button {
   position: relative;
@@ -320,6 +359,15 @@ dialog {
   border-top: 3px solid var(--orange);
   padding: 28px;
   box-shadow: 0 20px 100px #0009;
+}
+.credits {
+  display: block;
+  color: #b2bac1;
+  line-height: 1.7;
+  margin-top: 12px;
+}
+.credits a {
+  color: #ffaf78;
 }
 dialog::backdrop {
   background: #020609b5;
@@ -600,11 +648,38 @@ input[type='checkbox'] {
   border-radius: 50%;
   box-shadow:
     0 0 0 110vmax #020304,
+    inset 0 0 0 0.5vmin #111719,
+    inset 0 0 0 0.7vmin #424949,
     inset 0 0 4vmin 2vmin #000;
   border: 3px solid black;
   background:
+    radial-gradient(circle, transparent 48%, #23445820 61%, #111b2280 70%),
+    linear-gradient(90deg, #111 29%, transparent 29% 71%, #111 71%) center/100% 4px no-repeat,
     linear-gradient(#000, #000) center/100% 1px no-repeat,
     linear-gradient(#000, #000) center/1px 100% no-repeat;
+}
+.reflex.aiming #crosshair i {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  border: 1px solid #ff4429;
+  border-radius: 50%;
+  box-shadow: 0 0 4px #ff391565;
+  mask: conic-gradient(
+    transparent 4deg,
+    black 4deg 86deg,
+    transparent 86deg 94deg,
+    black 94deg 176deg,
+    transparent 176deg 184deg,
+    black 184deg 266deg,
+    transparent 266deg 274deg,
+    black 274deg 356deg,
+    transparent 356deg
+  );
+}
+.scoped #wave {
+  visibility: hidden;
 }
 .scoped #scope {
   display: block;

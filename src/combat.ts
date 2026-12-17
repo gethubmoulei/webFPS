@@ -1,7 +1,7 @@
 import { PLAYER, WEAPON_ORDER, WEAPONS, type WeaponConfig, type WeaponId } from './config';
 
 export const MAX_HEALTH = 100;
-export type HitZone = 'body' | 'head';
+export type HitZone = 'body' | 'head' | 'limb' | 'chest';
 export interface ShotDamage { damage: number; falloff: number; headshot: boolean; distance: number; }
 
 export class Health {
@@ -33,14 +33,15 @@ export function damageFalloff(weapon: WeaponConfig, distance: number): number {
   const span = Math.max(0.001, weapon.falloffEnd - weapon.falloffStart);
   const t = Math.min(1, (d - weapon.falloffStart) / span);
   const min = Math.min(1, Math.max(0, weapon.minDamageFactor));
-  return 1 - t * (1 - min);
+  // Ease into the effective range boundary and flatten at the damage floor.
+  return 1 - t * t * (3 - 2 * t) * (1 - min);
 }
 
 export function resolveShotDamage(weapon: WeaponConfig, distance: number, zone: HitZone = 'body'): ShotDamage {
   const d = Number.isFinite(distance) ? Math.max(0, distance) : 0;
   const falloff = damageFalloff(weapon, d);
   const headshot = zone === 'head';
-  const multiplier = headshot ? Math.max(1, weapon.headshotMultiplier) : 1;
+  const multiplier = headshot ? Math.max(1, weapon.headshotMultiplier) : zone === 'limb' ? 0.76 : zone === 'chest' ? (weapon.id === 'rifle' ? 1.25 : 1.15) : 1;
   return { damage: Math.max(1, Math.round(weapon.damage * falloff * multiplier)), falloff, headshot, distance: d };
 }
 
@@ -60,7 +61,7 @@ export function isHeadshotHeight(heightAboveFeet: number, crouched: boolean): bo
 
 function fullAmmo(): Record<WeaponId, number> {
   return {
-    rifle: WEAPONS.rifle.capacity, pistol: WEAPONS.pistol.capacity,
+    lmg: WEAPONS.lmg.capacity, rifle: WEAPONS.rifle.capacity, pistol: WEAPONS.pistol.capacity,
     sniper: WEAPONS.sniper.capacity, shotgun: WEAPONS.shotgun.capacity,
   };
 }
@@ -68,6 +69,10 @@ function fullAmmo(): Record<WeaponId, number> {
 export class Arsenal {
   selected: WeaponId = 'rifle';
   ammo: Record<WeaponId, number> = fullAmmo();
+  heat = 0;
+  get handling() {
+    return { pistol: 25, rifle: 17, shotgun: 15, sniper: 10, lmg: 9 }[this.selected];
+  }
   cooldown = 0;
   reloadRemaining = 0;
   boltRemaining = 0;
@@ -76,8 +81,9 @@ export class Arsenal {
   switchTo(id: WeaponId) {
     if (id === this.selected) return;
     this.selected = id;
+    this.heat = 0;
     this.reloadRemaining = 0;
-    this.cooldown = Math.max(this.cooldown, 0.22);
+    this.cooldown = Math.max(this.cooldown, id === 'lmg' ? 0.41 : 0.22);
   }
   cycle(direction: number) {
     if (!direction) return;
@@ -90,9 +96,15 @@ export class Arsenal {
     this.reloadRemaining = this.config.reload;
     return true;
   }
-  update(dt: number) {
+  update(dt: number, handsBusy=false) {
     const step = Math.max(0, dt);
-    this.cooldown = Math.max(0, this.cooldown - step);
+    // Exact frame multiples can leave a positive floating-point remainder.
+    this.cooldown = this.cooldown <= step + 1e-9 ? 0 : this.cooldown - step;
+    this.heat = Math.max(0, this.heat - step * (this.cooldown > 0 ? 0.24 : 1.9));
+    if(handsBusy){
+      this.reloadRemaining=0;
+      return;
+    }
     this.boltRemaining = Math.max(0, this.boltRemaining - step);
     if (this.reloading) {
       this.reloadRemaining -= step;
@@ -118,10 +130,11 @@ export class Arsenal {
     }
     if (config.bolt && this.boltRemaining > 0) return false;
     this.ammo[this.selected]--;
+    if (config.automatic && !config.pellets) this.heat = Math.min(1, this.heat + (config.id === 'lmg' ? 0.085 : 0.14));
     this.cooldown = 1 / config.rate;
     if (config.bolt) this.boltRemaining = config.bolt;
     if (this.ammo[this.selected] === 0) this.reload();
     return true;
   }
-  reset() { this.ammo = fullAmmo(); this.cooldown = 0; this.reloadRemaining = 0; this.boltRemaining = 0; }
+  reset() { this.heat = 0; this.ammo = fullAmmo(); this.cooldown = 0; this.reloadRemaining = 0; this.boltRemaining = 0; }
 }

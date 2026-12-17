@@ -2,20 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { Arsenal, resolveShotDamage, shotSpread } from '../src/combat';
 import { WEAPONS, WEAPON_ORDER } from '../src/config';
 
-describe('四把武器与切换', () => {
+describe('五把武器与切换', () => {
   it('按固定顺序循环，并保留各自弹药', () => {
     const arsenal = new Arsenal();
-    expect(WEAPON_ORDER).toEqual(['rifle', 'pistol', 'sniper', 'shotgun']);
-    expect(arsenal.ammo).toEqual({ rifle: 30, pistol: 12, sniper: 5, shotgun: 8 });
+    expect(WEAPON_ORDER).toEqual(['rifle', 'pistol', 'sniper', 'shotgun', 'lmg']);
+    expect(arsenal.ammo).toEqual({ rifle: 30, pistol: 12, sniper: 5, shotgun: 8, lmg: 80 });
     arsenal.cycle(1); expect(arsenal.selected).toBe('pistol');
     arsenal.cycle(1); expect(arsenal.selected).toBe('sniper');
     arsenal.cycle(1); expect(arsenal.selected).toBe('shotgun');
+    arsenal.cycle(1); expect(arsenal.selected).toBe('lmg');
     arsenal.cycle(1); expect(arsenal.selected).toBe('rifle');
+    arsenal.cycle(-1); expect(arsenal.selected).toBe('lmg');
     arsenal.cycle(-1); expect(arsenal.selected).toBe('shotgun');
-    arsenal.reset(); expect(arsenal.ammo).toEqual({ rifle: 30, pistol: 12, sniper: 5, shotgun: 8 });
+    arsenal.reset(); expect(arsenal.ammo).toEqual({ rifle: 30, pistol: 12, sniper: 5, shotgun: 8, lmg: 80 });
     expect(arsenal.boltRemaining).toBe(0); expect(arsenal.selected).toBe('shotgun');
   });
-  it('四把武器均有有效瞄准参数，狙击枪倍率最强', () => {
+  it('五把武器均有有效瞄准参数，狙击枪倍率最强', () => {
     for (const id of WEAPON_ORDER) {
       expect(WEAPONS[id].aimFov).toBeGreaterThan(0);
       expect(WEAPONS[id].aimFov).toBeLessThan(75);
@@ -115,8 +117,8 @@ describe('霰弹枪', () => {
     expect(arsenal.reloading).toBe(true);
   });
   it('距离越远伤害越低', () => {
-    expect(resolveShotDamage(WEAPONS.shotgun, 20, 'body').damage).toBe(11);
-    expect(resolveShotDamage(WEAPONS.shotgun, 20, 'head').damage).toBe(21);
+    expect(resolveShotDamage(WEAPONS.shotgun, 20, 'body').damage).toBe(11) ;
+    expect(resolveShotDamage(WEAPONS.shotgun, 20, 'head').damage).toBe(22);
     expect(resolveShotDamage(WEAPONS.shotgun, 35, 'body').damage).toBe(5);
     expect(resolveShotDamage(WEAPONS.shotgun, 35, 'head').damage).toBe(11);
     expect(resolveShotDamage(WEAPONS.shotgun, 100, 'body').damage).toBe(5);

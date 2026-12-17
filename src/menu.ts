@@ -43,7 +43,10 @@ const bindings = [
   ['Space', '跳跃'],
   ['R', '换弹'],
   ['C', '下蹲'],
-  ['1 – 4 / 滚轮', '切换武器'],
+  ['1 – 5 / 滚轮', '切换武器'],
+  ['G', '破片手雷'],
+  ['Q', '闪光弹'],
+  ['E', '烟雾弹'],
   ['Esc', '暂停'],
   ['M', '音效'],
   ['Tab', '战术地图'],
@@ -60,19 +63,23 @@ export const menu = `
     <div class="subtitle"><i></i><span id="phase-label">战术训练场</span><b></b></div>
     <nav>
       <button id="start">${icon('play')}<strong id="start-label">开始训练</strong><kbd>ENTER ${icon('enter')}</kbd></button>
+      <button id="alternate">${icon('bots')}<span id="alternate-label">感染生存</span><small>无尽波次</small></button>
       <button id="loadout">${icon('weapon')}武器库${icon('next')}</button>
       <button id="options">${icon('settings')}操作设置${icon('next')}</button>
     </nav>
     <p id="start-help" role="alert"></p>
   </main>
   <footer>
-    <span>${icon('map')}荒漠城区</span><span>${icon('play')}自由交战</span><span>${icon('bots')}${deployment.length} 名人机</span>
-    <small><i></i><b id="status">系统就绪</b> <em>V2.0</em></small>
+    <span>${icon('map')}荒漠城区</span><span>${icon('play')}<b id="mode-label">自由交战</b></span><span>${icon('bots')}<b id="mode-info">${deployment.length} 名人机</b></span>
+    <small><i></i><b id="status">系统就绪</b> <em>V2.1</em></small>
   </footer>
   <dialog id="settings">
     <div class="heading">${icon('settings')}操作设置<button aria-label="关闭">${icon('close')}</button></div>
     <label for="mouse-sensitivity">鼠标灵敏度<output id="sensitivity-value"></output></label>
     <input id="mouse-sensitivity" type="range" min="${MOUSE_SENSITIVITY.min}" max="${MOUSE_SENSITIVITY.max}" step="${MOUSE_SENSITIVITY.step}">
+    <label for="music">背景音乐<output id="music-value"></output></label>
+    <input id="music" type="range" min="0" max="100" value="48">
+    <small class="credits">音乐 · Scott Buckley（CC BY 4.0）<br>Legionnaire / The Encounter · www.scottbuckley.com.au<br>枪声 · Vincent Sevedge（CC BY 3.0） · <a href="./audio/CREDITS.txt" target="_blank" rel="noopener">音频来源与许可</a></small>
     <label for="motion">镜头晃动<input type="checkbox" id="motion" checked></label>
     <div class="bindings">${bindings.map(([key, action]) => `<div>${action}<kbd>${key}</kbd></div>`).join('')}</div>
   </dialog>
@@ -80,7 +87,7 @@ export const menu = `
     <div class="heading">${icon('weapon')}武器库<button aria-label="关闭">${icon('close')}</button></div>
     <div class="preview"><canvas id="preview" width="1024" height="360" aria-label="可拖动旋转的武器模型"></canvas>
       <strong id="model-name"></strong><small>拖动旋转</small></div>
-    <p>点击下方武器装备，训练中按数字键或滚轮切换。</p>
+    <p id="stats"></p>
     ${WEAPON_ORDER.map((id, i) => {
       const w = WEAPONS[id];
       return `<button class="choice" data-weapon="${id}"><kbd>0${i + 1}</kbd><span>${w.name}<small>${w.label}</small></span>
