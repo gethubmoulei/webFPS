@@ -1,0 +1,7 @@
+services:
+  webFPS:
+    image: ghcr.io/gethubmoulei/webfps:latest
+    container_name: range-07-fps
+    ports:
+      - "${PORT:-4399}:80"
+    restart: unless-stopped
