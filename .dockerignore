@@ -1,0 +1,15 @@
+.git
+.gitignore
+.serena
+.playwright-cli
+.claude
+node_modules
+dist
+output
+.npm-cache
+*.log
+Dockerfile
+.dockerignore
+docker-compose.yml
+README.md
+ART.md

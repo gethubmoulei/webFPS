@@ -28,6 +28,21 @@ npm run preview    # 本地预览生产产物
 
 若系统 npm 缓存目录无法写入，可运行 `npm ci --cache .npm-cache`。构建产物可由任意静态 HTTP 服务提供；请通过 HTTP 打开，勿双击 HTML 使用 file 协议。
 
+## Docker 部署
+
+镜像为多阶段构建：先用 Node.js 22 执行类型检查与 Vite 构建，再由 Nginx 提供 `dist/` 静态文件（已开启文本资源 gzip、构建产物长期缓存与健康检查）。
+
+```powershell
+# 方式一：Docker Compose（默认映射到宿主机 8080 端口）
+docker compose up -d --build
+
+# 方式二：直接用 Docker
+docker build -t range-07-fps .
+docker run -d --name range-07-fps -p 8080:80 --restart unless-stopped range-07-fps
+```
+
+部署后访问 `http://<服务器地址>:8080`。可通过环境变量 `PORT` 修改宿主机端口，例如 `PORT=80 docker compose up -d --build`（PowerShell 中先 `$env:PORT=80`）。如需 HTTPS，建议在前方放置反向代理（Caddy、Traefik 或带证书的 Nginx）并转发到容器 80 端口。
+
 ## 操作
 
 | 输入 | 功能 |
