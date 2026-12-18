@@ -1,5 +1,5 @@
 services:
-  web:
+  webFPS:
     build: .
     image: range-07-fps:latest
     container_name: range-07-fps
